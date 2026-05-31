@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Low-Poly Flight Simulator</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #87CEEB;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            box-sizing: border-box;
+            padding: 20px;
+        }
+
+        #dialogue-box {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            padding: 15px 25px;
+            border-radius: 5px;
+            border: 2px solid #ff7700;
+            font-size: 16px;
+            max-width: 80%;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: auto;
+            z-index: 5;
+        }
+
+        /* Live Score Panel */
+        #score-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 4px;
+            border-left: 4px solid #ff9900;
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            pointer-events: auto;
+            display: none;
+        }
+
+        #score-val {
+            color: #ff9900;
+        }
+
+        /* Mission Tracker Panel */
+        #mission-tracker {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 4px;
+            border-left: 4px solid #00ccff;
+            font-size: 14px;
+            min-width: 220px;
+            pointer-events: auto;
+            display: none;
+        }
+
+        #mission-title {
+            color: #00ccff;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        #mission-desc {
+            margin: 0 0 8px 0;
+            font-size: 13px;
+        }
+
+        #mission-progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        #mission-progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #00ccff;
+            transition: width 0.1s linear;
+        }
+
+        /* Joysticks */
+        .joystick-container {
+            position: absolute;
+            bottom: 40px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 3px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            pointer-events: auto;
+            touch-action: none;
+            display: none;
+        }
+
+        #left-joystick { left: 40px; }
+        #right-joystick { right: 40px; }
+
+        .joystick-handle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 119, 0, 0.8);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-shadow: 1px 1px 3px black;
+            font-size: 12px;
+            text-align: center;
+            display: none;
+        }
+
+        /* Menu Screens Base */
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+
+        .screen-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .screen-overlay h1 {
+            color: #ff7700;
+            font-size: 42px;
+            margin-bottom: 5px;
+            text-align: center;
+            letter-spacing: 2px;
+            text-shadow: 0 0 8px rgba(255,119,0,0.4);
+            padding: 0 20px;
+        }
+
+        .studio-credit {
+            color: #ffffff;
+            font-size: 14px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 40px;
+            opacity: 0.8;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .menu-btn {
+            background: #ff7700;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-family: inherit;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #b35300;
+            transition: transform 0.1s;
+        }
+
+        .menu-btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        #game-over-screen h1 {
+            color: #ff3300;
+            text-shadow: 0 0 8px rgba(255,51,0,0.4);
+            margin-bottom: 10px;
+        }
+
+        #final-score-display {
+            color: #fff;
+            font-size: 18px;
+            margin-bottom: 30px;
+            letter-spacing: 1px;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div id="dialogue-box">Welcome to the city!</div>
+
+        <div id="score-panel">SCORE: <span id="score-val">00000</span></div>
+
+        <div id="mission-tracker">
+            <div id="mission-title">ACTIVE MISSION</div>
+            <p id="mission-desc">Loading mission...</p>
+            <div id="mission-progress-bar">
+                <div id="mission-progress-fill"></div>
+            </div>
+        </div>
+        
+        <div id="left-joystick" class="joystick-container">
+            <div id="left-handle" class="joystick-handle"></div>
+        </div>
+
+        <div id="right-joystick" class="joystick-container">
+            <div id="right-handle" class="joystick-handle"></div>
+        </div>
+
+        <div id="instructions">Left Stick: Rotate | Right Stick: Fly/Speed</div>
+    </div>
+
+    <div id="main-menu-screen" class="screen-overlay active">
+        <h1>LOW-POLY FLIGHT</h1>
+        <div class="studio-credit">BY NIMBLE GAME STUDIOS</div>
+        <button id="start-btn" class="menu-btn">START GAME</button>
+    </div>
+
+    <div id="game-over-screen" class="screen-overlay">
+        <h1>GAME OVER</h1>
+        <div id="final-score-display">FINAL SCORE: <span id="final-score-val">0</span></div>
+        <button id="restart-btn" class="menu-btn">RESTART</button>
+    </div>
+
+    <script>
+        // --- GAME CONFIG & STATE ---
+        const config = {
+            planeSpeed: 40,
+            rotateSpeed: 1.5,
+            worldSize: 1000,
+            buildingCount: 150,
+            botCount: 8
+        };
+
+        const input = {
+            left: { x: 0, y: 0, active: false, id: null, startX: 0, startY: 0 },
+            right: { x: 0, y: 0, active: false, id: null, startX: 0, startY: 0 }
+        };
+
+        let gameState = "MENU";
+        let score = 0;
+        let scoreTimer = 0;
+
+        // --- AUDIO ENGINE (WEB AUDIO API SYNTH) ---
+        let audioCtx = null;
+        let baseEngineOsc = null;
+        let subEngineOsc = null;
+        let propClickOsc = null;
+        let engineGain = null;
+        let propGain = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function startEngineSound() {
+            initAudio();
+            if (baseEngineOsc) return;
+
+            baseEngineOsc = audioCtx.createOscillator();
+            baseEngineOsc.type = 'sawtooth';
+            baseEngineOsc.frequency.setValueAtTime(55, audioCtx.currentTime);
+
+            subEngineOsc = audioCtx.createOscillator();
+            subEngineOsc.type = 'square';
+            subEngineOsc.frequency.setValueAtTime(27.5, audioCtx.currentTime);
+
+            propClickOsc = audioCtx.createOscillator();
+            propClickOsc.type = 'triangle';
+            propClickOsc.frequency.setValueAtTime(12, audioCtx.currentTime);
+
+            engineGain = audioCtx.createGain();
+            engineGain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+
+            propGain = audioCtx.createGain();
+            propGain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+
+            const lowpassFilter = audioCtx.createBiquadFilter();
+            lowpassFilter.type = 'lowpass';
+            lowpassFilter.frequency.setValueAtTime(180, audioCtx.currentTime);
+
+            baseEngineOsc.connect(lowpassFilter);
+            subEngineOsc.connect(lowpassFilter);
+            lowpassFilter.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+
+            propClickOsc.connect(propGain);
+            propGain.connect(audioCtx.destination);
+            
+            baseEngineOsc.start();
+            subEngineOsc.start();
+            propClickOsc.start();
+        }
+
+        function updateEnginePitch(rightStickY) {
+            if (!baseEngineOsc || !audioCtx) return;
+            
+            const throttle = -rightStickY; 
+            const normalizedThrottle = (throttle + 1) / 2;
+
+            const targetBaseFreq = 45 + (normalizedThrottle * 55);  
+            const targetSubFreq = targetBaseFreq * 0.5;             
+            const targetPropSpeed = 8 + (normalizedThrottle * 16);  
+
+            baseEngineOsc.frequency.setTargetAtTime(targetBaseFreq, audioCtx.currentTime, 0.1);
+            subEngineOsc.frequency.setTargetAtTime(targetSubFreq, audioCtx.currentTime, 0.1);
+            propClickOsc.frequency.setTargetAtTime(targetPropSpeed, audioCtx.currentTime, 0.15);
+        }
+
+        function stopEngineSound() {
+            if (baseEngineOsc) {
+                baseEngineOsc.stop();
+                baseEngineOsc.disconnect();
+                baseEngineOsc = null;
+            }
+            if (subEngineOsc) {
+                subEngineOsc.stop();
+                subEngineOsc.disconnect();
+                subEngineOsc = null;
+            }
+            if (propClickOsc) {
+                propClickOsc.stop();
+                propClickOsc.disconnect();
+                propClickOsc = null;
+            }
+        }
+
+        function playNearMissSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(587.33, now); 
+            osc.frequency.setValueAtTime(880.00, now + 0.08); 
+
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(now + 0.25);
+        }
+
+        function playMissionCompleteSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; 
+            
+            notes.forEach((freq, index) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(freq, now + (index * 0.08));
+                
+                gain.gain.setValueAtTime(0.1, now + (index * 0.08));
+                gain.gain.exponentialRampToValueAtTime(0.01, now + (index * 0.08) + 0.2);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now + (index * 0.08));
+                osc.stop(now + (index * 0.08) + 0.2);
+            });
+        }
+
+        function playGameOverSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            // Retro classic game over down-arpeggio tune (Sad/Heavy pulse notes)
+            const notes = [392.00, 349.23, 311.13, 246.94]; // G4, F4, D#4, B3
+            const noteDurations = [0.15, 0.15, 0.15, 0.5];
+            let accumulatedTime = 0;
+
+            notes.forEach((freq, index) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'square'; 
+                osc.frequency.setValueAtTime(freq, now + accumulatedTime);
+                
+                gain.gain.setValueAtTime(0.15, now + accumulatedTime);
+                gain.gain.linearRampToValueAtTime(0.01, now + accumulatedTime + noteDurations[index]);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now + accumulatedTime);
+                osc.stop(now + accumulatedTime + noteDurations[index]);
+                
+                accumulatedTime += noteDurations[index] - 0.02; 
+            });
+        }
+
+        function playCrashSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            const bufferSize = audioCtx.sampleRate * 0.4; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noiseNode = audioCtx.createBufferSource();
+            noiseNode.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(200, now);
+            filter.frequency.exponentialRampToValueAtTime(10, now + 0.4);
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+
+            noiseNode.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            noiseNode.start();
+            noiseNode.stop(now + 0.4);
+        }
+
+        // --- MISSIONS DATABASE ---
+        const missions = [
+            { id: 0, desc: "Cruise: Stay airborne for 15 seconds", type: "TIME", target: 15, current: 0 },
+            { id: 1, desc: "Cloudchaser: Climb above 120m altitude", type: "ALTITUDE", target: 120, current: 0 },
+            { id: 2, desc: "Daredevil: Near-miss 3 city buildings", type: "NEARMISS", target: 3, current: 0 }
+        ];
+        let currentMissionIndex = 0;
+        let activeMission = JSON.parse(JSON.stringify(missions[currentMissionIndex]));
+
+        // --- THREE.JS SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.003);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // --- LIGHTS ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffaed, 0.8);
+        dirLight.position.set(200, 400, 200);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.top = 500;
+        dirLight.shadow.camera.bottom = -500;
+        dirLight.shadow.camera.left = -500;
+        dirLight.shadow.camera.right = 500;
+        dirLight.shadow.camera.near = 0.1;
+        dirLight.shadow.camera.far = 1000;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        // --- ENVIRONMENT ---
+        const groundGeo = new THREE.PlaneGeometry(config.worldSize, config.worldSize, 20, 20);
+        const posAttr = groundGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            let z = posAttr.getZ(i);
+            if (Math.abs(posAttr.getX(i)) > 50 || Math.abs(posAttr.getY(i)) > 50) {
+                posAttr.setZ(i, z + Math.random() * 8);
+            }
+        }
+        groundGeo.computeVertexNormals();
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x557a46, flatShading: true });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const buildingGroup = new THREE.Group();
+        const collidableMeshList = [];
+        const colors = [0x5b616a, 0x8fa4ad, 0x4a5759, 0xd7c49e, 0x92a8d1];
+        
+        for (let i = 0; i < config.buildingCount; i++) {
+            const w = 15 + Math.random() * 25;
+            const h = 40 + Math.random() * 120;
+            const d = 15 + Math.random() * 25;
+            
+            const bGeo = new THREE.BoxGeometry(w, h, d);
+            const bPos = bGeo.attributes.position;
+            for(let j=0; j<bPos.count; j++) {
+                if(bPos.getY(j) > 0) {
+                    bPos.setY(j, bPos.getY(j) + (Math.random() - 0.5) * 5);
+                }
+            }
+            bGeo.computeVertexNormals();
+
+            const bMat = new THREE.MeshLambertMaterial({ 
+                color: colors[Math.floor(Math.random() * colors.length)], 
+                flatShading: true 
+            });
+            const building = new THREE.Mesh(bGeo, bMat);
+            
+            let x = (Math.random() - 0.5) * (config.worldSize * 0.8);
+            let z = (Math.random() - 0.5) * (config.worldSize * 0.8);
+            if(Math.abs(x) < 40) x += 60 * Math.sign(x || 1);
+            if(Math.abs(z) < 40) z += 60 * Math.sign(z || 1);
+
+            building.position.set(x, h/2, z);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            
+            buildingGroup.add(building);
+            collidableMeshList.push(building);
+        }
+        scene.add(buildingGroup);
+
+        // --- PLAYER CREATION ---
+        const airplane = new THREE.Group();
+
+        const bodyGeo = new THREE.ConeGeometry(3, 14, 5);
+        bodyGeo.rotateX(Math.PI / 2);
+        const orangeMat = new THREE.MeshLambertMaterial({ color: 0xff6600, flatShading: true });
+        const bodyMesh = new THREE.Mesh(bodyGeo, orangeMat);
+        bodyMesh.castShadow = true;
+        airplane.add(bodyMesh);
+
+        const wingGeo = new THREE.BoxGeometry(16, 0.4, 2.5);
+        const wingMesh = new THREE.Mesh(wingGeo, orangeMat);
+        wingMesh.position.set(0, 0, 2);
+        wingMesh.castShadow = true;
+        airplane.add(wingMesh);
+
+        const tailGeo = new THREE.BoxGeometry(5, 0.3, 1.5);
+        const tailMesh = new THREE.Mesh(tailGeo, orangeMat);
+        tailMesh.position.set(0, 0.5, -5);
+        airplane.add(tailMesh);
+
+        const finGeo = new THREE.BoxGeometry(0.3, 2.5, 1.5);
+        const finMesh = new THREE.Mesh(finGeo, orangeMat);
+        finMesh.position.set(0, 1.5, -5.2);
+        airplane.add(finMesh);
+
+        const propGroup = new THREE.Group();
+        propGroup.position.set(0, 0, 7);
+        const propCenterGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+        const darkMat = new THREE.MeshLambertMaterial({ color: 0x333333, flatShading: true });
+        const propCenter = new THREE.Mesh(propCenterGeo, darkMat);
+        propGroup.add(propCenter);
+
+        const bladeGeo = new THREE.BoxGeometry(6, 0.6, 0.1);
+        const bladeMesh = new THREE.Mesh(bladeGeo, darkMat);
+        propGroup.add(bladeMesh);
+        airplane.add(propGroup);
+
+        airplane.position.set(0, 60, 0);
+        scene.add(airplane);
+
+        // --- BOTS CREATION ---
+        const bots = [];
+        const botGreetings = [
+            "Hey flyer! Beautiful day isn't it?",
+            "Watch out for that skyscraper!",
+            "Whoa, nice orange paint job!",
+            "Do a barrel roll!",
+            "Greetings from the skies!",
+            "Catch me if you can!",
+            "Great flight patterns today, captain!"
+        ];
+
+        for(let i=0; i<config.botCount; i++) {
+            const botGroup = new THREE.Group();
+            
+            const bBodyGeo = new THREE.ConeGeometry(2, 8, 4);
+            bBodyGeo.rotateX(Math.PI / 2);
+            const botMat = new THREE.MeshLambertMaterial({ color: 0x0088ff, flatShading: true });
+            const bBody = new THREE.Mesh(bBodyGeo, botMat);
+            botGroup.add(bBody);
+
+            const bWingGeo = new THREE.BoxGeometry(10, 0.3, 2);
+            const bWing = new THREE.Mesh(bWingGeo, botMat);
+            bWing.position.set(0,0,1);
+            botGroup.add(bWing);
+
+            botGroup.position.set(
+                (Math.random() - 0.5) * 400,
+                30 + Math.random() * 80,
+                (Math.random() - 0.5) * 400
+            );
+            
+            scene.add(botGroup);
+            
+            bots.push({
+                mesh: botGroup,
+                speed: 15 + Math.random() * 15,
+                rotSpeed: (Math.random() - 0.5) * 2,
+                lastGreet: 0,
+                greeting: botGreetings[Math.floor(Math.random() * botGreetings.length)]
+            });
+        }
+
+        // --- DIALOGUE SYSTEM ---
+        const dialogueBox = document.getElementById('dialogue-box');
+        let dialogueTimeout;
+
+        function showDialogue(text) {
+            dialogueBox.innerText = text;
+            dialogueBox.style.opacity = '1';
+            clearTimeout(dialogueTimeout);
+            dialogueTimeout = setTimeout(() => {
+                dialogueBox.style.opacity = '0';
+            }, 3500);
+        }
+
+        // --- SCORE SYSTEM ---
+        const scoreValEl = document.getElementById('score-val');
+        const finalScoreValEl = document.getElementById('final-score-val');
+        const scorePanelEl = document.getElementById('score-panel');
+
+        function addScore(points) {
+            score += points;
+            scoreValEl.innerText = String(score).padStart(5, '0');
+        }
+
+        // --- MISSION MANAGEMENT ENGINE ---
+        const missionTrackerEl = document.getElementById('mission-tracker');
+        const missionDescEl = document.getElementById('mission-desc');
+        const missionFillEl = document.getElementById('mission-progress-fill');
+        let nearMissCooldowns = new Set();
+
+        function updateMissionUI() {
+            if (activeMission) {
+                missionDescEl.innerText = activeMission.desc;
+                const pct = Math.min((activeMission.current / activeMission.target) * 100, 100);
+                missionFillEl.style.width = `${pct}%`;
+            } else {
+                missionDescEl.innerText = "All Missions Completed!";
+                missionFillEl.style.width = `100%`;
+                missionFillEl.style.background = `#00ff88`;
+            }
+        }
+
+        function trackMissionProgress(type, amount) {
+            if (gameState !== "PLAYING" || !activeMission || activeMission.type !== type) return;
+
+            if (type === "ALTITUDE") {
+                activeMission.current = amount;
+            } else {
+                activeMission.current += amount;
+            }
+
+            updateMissionUI();
+
+            if (activeMission.current >= activeMission.target) {
+                showDialogue(`✨ MISSION COMPLETE! +500 PTS`);
+                addScore(500);
+                playMissionCompleteSound(); 
+                
+                currentMissionIndex++;
+                if (currentMissionIndex < missions.length) {
+                    activeMission = JSON.parse(JSON.stringify(missions[currentMissionIndex]));
+                } else {
+                    activeMission = null;
+                }
+                updateMissionUI();
+            }
+        }
+
+        // --- SCREEN FLOW MANAGEMENT ---
+        const mainMenuScreen = document.getElementById('main-menu-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        
+        const leftJoystickEl = document.getElementById('left-joystick');
+        const rightJoystickEl = document.getElementById('right-joystick');
+        const instructionsEl = document.getElementById('instructions');
+
+        function startGame() {
+            gameState = "PLAYING";
+            mainMenuScreen.classList.remove('active');
+            gameOverScreen.classList.remove('active');
+            
+            leftJoystickEl.style.display = 'block';
+            rightJoystickEl.style.display = 'block';
+            instructionsEl.style.display = 'block';
+            missionTrackerEl.style.display = 'block';
+            scorePanelEl.style.display = 'block';
+
+            startEngineSound(); 
+            updateEnginePitch(0); 
+            updateMissionUI();
+            showDialogue("Welcome to the city! Use the sticks to fly.");
+        }
+
+        function triggerGameOver() {
+            gameState = "GAMEOVER";
+            finalScoreValEl.innerText = score;
+            gameOverScreen.classList.add('active');
+            dialogueBox.style.opacity = '0';
+            
+            leftJoystickEl.style.display = 'none';
+            rightJoystickEl.style.display = 'none';
+            instructionsEl.style.display = 'none';
+            missionTrackerEl.style.display = 'none';
+            scorePanelEl.style.display = 'none';
+
+            stopEngineSound();
+            playCrashSound(); 
+            
+            // Wait slightly after the crash explosion before playing the game over arpeggio melody
+            setTimeout(() => {
+                if (gameState === "GAMEOVER") {
+                    playGameOverSound();
+                }
+            }, 300);
+        }
+
+        function resetGame() {
+            airplane.position.set(0, 60, 0);
+            airplane.quaternion.set(0, 0, 0, 1);
+            bodyMesh.rotation.z = 0;
+            wingMesh.rotation.z = 0;
+            tailMesh.rotation.z = 0;
+            finMesh.rotation.z = 0;
+
+            input.left.x = 0; input.left.y = 0; input.left.active = false;
+            input.right.x = 0; input.right.y = 0; input.right.active = false;
+            leftHandle.style.transform = 'translate(-50%, -50%)';
+            rightHandle.style.transform = 'translate(-50%, -50%)';
+
+            score = 0;
+            scoreTimer = 0;
+            scoreValEl.innerText = "00000";
+            currentMissionIndex = 0;
+            activeMission = JSON.parse(JSON.stringify(missions[currentMissionIndex]));
+            nearMissCooldowns.clear();
+
+            startGame();
+        }
+
+        startBtn.addEventListener('click', startGame);
+        startBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startGame(); });
+
+        restartBtn.addEventListener('click', resetGame);
+        restartBtn.addEventListener('touchstart', (e) => { e.preventDefault(); resetGame(); });
+
+
+        // --- TOUCH INPUT / JOYSTICKS HANDLERS ---
+        const leftHandle = document.getElementById('left-handle');
+        const rightHandle = document.getElementById('right-handle');
+        const maxDistance = 50;
+
+        function handleStart(e) {
+            if(gameState !== "PLAYING") return;
+            for(let i=0; i<e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                
+                if(!input.left.active && touch.clientX < window.innerWidth / 2) {
+                    input.left.active = true;
+                    input.left.id = touch.identifier;
+                    const rect = leftJoystickEl.getBoundingClientRect();
+                    input.left.startX = rect.left + rect.width/2;
+                    input.left.startY = rect.top + rect.height/2;
+                }
+                if(!input.right.active && touch.clientX >= window.innerWidth / 2) {
+                    input.right.active = true;
+                    input.right.id = touch.identifier;
+                    const rect = rightJoystickEl.getBoundingClientRect();
+                    input.right.startX = rect.left + rect.width/2;
+                    input.right.startY = rect.top + rect.height/2;
+                }
+            }
+        }
+
+        function handleMove(e) {
+            if(gameState !== "PLAYING") return;
+            for(let i=0; i<e.touches.length; i++) {
+                const touch = e.touches[i];
+                
+                if(input.left.active && touch.identifier === input.left.id) {
+                    let dx = touch.clientX - input.left.startX;
+                    let dy = touch.clientY - input.left.startY;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if(dist > maxDistance) {
+                        dx = (dx / dist) * maxDistance;
+                        dy = (dy / dist) * maxDistance;
+                    }
+                    leftHandle.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                    input.left.x = dx / maxDistance;
+                    input.left.y = dy / maxDistance;
+                }
+
+                if(input.right.active && touch.identifier === input.right.id) {
+                    let dx = touch.clientX - input.right.startX;
+                    let dy = touch.clientY - input.right.startY;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if(dist > maxDistance) {
+                        dx = (dx / dist) * maxDistance;
+                        dy = (dy / dist) * maxDistance;
+                    }
+                    rightHandle.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                    input.right.x = dx / maxDistance;
+                    input.right.y = dy / maxDistance;
+                    
+                    updateEnginePitch(input.right.y); 
+                }
+            }
+        }
+
+        function handleEnd(e) {
+            for(let i=0; i<e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if(input.left.active && touch.identifier === input.left.id) {
+                    input.left.active = false;
+                    input.left.id = null;
+                    input.left.x = 0;
+                    input.left.y = 0;
+                    leftHandle.style.transform = 'translate(-50%, -50%)';
+                }
+                if(input.right.active && touch.identifier === input.right.id) {
+                    input.right.active = false;
+                    input.right.id = null;
+                    input.right.x = 0;
+                    input.right.y = 0;
+                    rightHandle.style.transform = 'translate(-50%, -50%)';
+                    updateEnginePitch(0); 
+                }
+            }
+        }
+
+        window.addEventListener('touchstart', handleStart, { passive: false });
+        window.addEventListener('touchmove', handleMove, { passive: false });
+        window.addEventListener('touchend', handleEnd);
+        window.addEventListener('touchcancel', handleEnd);
+
+        // Desktop Fallback Testing Setup
+        let mouseLeftActive = false, mouseRightActive = false;
+        window.addEventListener('mousedown', (e) => {
+            if(gameState !== "PLAYING") return;
+            const mockTouch = { clientX: e.clientX, clientY: e.clientY, identifier: 999 };
+            handleStart({ changedTouches: [mockTouch] });
+            if(e.clientX < window.innerWidth/2) mouseLeftActive = true;
+            else mouseRightActive = true;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if(gameState !== "PLAYING") return;
+            const mockTouches = [];
+            if(input.left.active) mockTouches.push({ clientX: e.clientX, clientY: e.clientY, identifier: input.left.id });
+            if(input.right.active) mockTouches.push({ clientX: e.clientX, clientY: e.clientY, identifier: input.right.id });
+            handleMove({ touches: mockTouches });
+        });
+        window.addEventListener('mouseup', (e) => {
+            const mockTouch = { identifier: mouseLeftActive ? input.left.id : input.right.id };
+            handleEnd({ changedTouches: [mockTouch] });
+            mouseLeftActive = false;
+            mouseRightActive = false;
+        });
+
+
+        // --- GAME LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            let currentPropRotationSpeed = 25;
+            if (input.right.active) {
+                currentPropRotationSpeed -= input.right.y * 15;
+            }
+            propGroup.rotation.z += currentPropRotationSpeed * delta;
+
+            if (gameState === "PLAYING") {
+                scoreTimer += delta;
+                if(scoreTimer >= 0.1) {
+                    addScore(1); 
+                    scoreTimer = 0;
+                }
+
+                trackMissionProgress("TIME", delta);
+                trackMissionProgress("ALTITUDE", airplane.position.y);
+
+                if (input.left.active) {
+                    const pitchTarget = -input.left.y * config.rotateSpeed * delta;
+                    airplane.rotateX(pitchTarget);
+
+                    const yawTarget = -input.left.x * config.rotateSpeed * delta;
+                    airplane.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), yawTarget);
+                    
+                    bodyMesh.rotation.z = THREE.MathUtils.lerp(bodyMesh.rotation.z, input.left.x * 0.4, 0.1);
+                    wingMesh.rotation.z = bodyMesh.rotation.z;
+                    tailMesh.rotation.z = bodyMesh.rotation.z;
+                    finMesh.rotation.z = bodyMesh.rotation.z;
+                } else {
+                    bodyMesh.rotation.z = THREE.MathUtils.lerp(bodyMesh.rotation.z, 0, 0.1);
+                    wingMesh.rotation.z = bodyMesh.rotation.z;
+                    tailMesh.rotation.z = bodyMesh.rotation.z;
+                    finMesh.rotation.z = bodyMesh.rotation.z;
+                }
+
+                let currentSpeed = config.planeSpeed;
+                if (input.right.active) {
+                    currentSpeed -= input.right.y * config.planeSpeed * 0.8;
+                    airplane.translateX(input.right.x * config.planeSpeed * 0.5 * delta);
+                }
+                airplane.translateZ(currentSpeed * delta);
+
+                if(airplane.position.y <= 3.5) {
+                    airplane.position.y = 3.5;
+                    triggerGameOver();
+                }
+
+                if(airplane.position.x > config.worldSize/2) airplane.position.x = -config.worldSize/2;
+                if(airplane.position.x < -config.worldSize/2) airplane.position.x = config.worldSize/2;
+                if(airplane.position.z > config.worldSize/2) airplane.position.z = -config.worldSize/2;
+                if(airplane.position.z < -config.worldSize/2) airplane.position.z = config.worldSize/2;
+
+                // Collision Box & Dynamic Near-Miss Tracking
+                let planeBox = new THREE.Box3().setFromObject(bodyMesh);
+                let nearMissBox = planeBox.clone().expandByScalar(6.0);
+
+                for (let i = 0; i < collidableMeshList.length; i++) {
+                    let buildingBox = new THREE.Box3().setFromObject(collidableMeshList[i]);
+                    
+                    if (planeBox.intersectsBox(buildingBox)) {
+                        triggerGameOver();
+                        break;
+                    }
+                    
+                    if (nearMissBox.intersectsBox(buildingBox)) {
+                        if (!nearMissCooldowns.has(i)) {
+                            nearMissCooldowns.add(i);
+                            
+                            addScore(100); 
+                            trackMissionProgress("NEARMISS", 1);
+                            showDialogue("⚡ NEAR MISS! +100 PTS");
+                            playNearMissSound(); 
+                            
+                            setTimeout(() => nearMissCooldowns.delete(i), 5000);
+                        }
+                    }
+                }
+            }
+
+            bots.forEach(bot => {
+                bot.mesh.translateZ(bot.speed * delta);
+                bot.mesh.rotateY(bot.rotSpeed * delta);
+
+                if(Math.abs(bot.mesh.position.x) > config.worldSize/2) bot.mesh.position.x *= -0.9;
+                if(Math.abs(bot.mesh.position.z) > config.worldSize/2) bot.mesh.position.z *= -0.9;
+
+                const dist = airplane.position.distanceTo(bot.mesh.position);
+                if (dist < 55 && time - bot.lastGreet > 12) {
+                    bot.lastGreet = time;
+                    showDialogue(`🤖 Bot: "${bot.greeting}"`);
+                }
+            });
+
+            const targetCamOffset = new THREE.Vector3(0, 7, -22);
+            const camOffset = targetCamOffset.applyMatrix4(airplane.matrixWorld);
+            camera.position.lerp(camOffset, 0.1);
+            camera.lookAt(airplane.position.clone().add(new THREE.Vector3(0, 2, 5).applyMatrix4(airplane.matrixWorld).sub(airplane.position)));
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
